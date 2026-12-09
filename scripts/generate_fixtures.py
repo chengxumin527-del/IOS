@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build tiny APK fixtures and raw DEFLATE vectors for the parser tests."""
+"""Build tiny APK and IPA fixtures and raw DEFLATE vectors for the parser tests."""
 
 import io
+import plistlib
 import os
 import struct
 import zipfile
@@ -412,12 +413,58 @@ def write_deflate_vectors(directory):
         (directory / f"{name}.deflate").write_bytes(compressed)
 
 
+DEMO_INFO_PLIST = {
+    "CFBundleDisplayName": "演示 Demo",
+    "CFBundleName": "Demo",
+    "CFBundleIdentifier": "com.example.demo",
+    "CFBundleShortVersionString": "2.3.4",
+    "CFBundleVersion": "42",
+    "CFBundleExecutable": "Demo",
+    "MinimumOSVersion": "15.0",
+    "UIDeviceFamily": [1, 2],
+    "NSCameraUsageDescription": "用于拍照 <测试> & 说明",
+    "NSMicrophoneUsageDescription": "用于录音",
+    "NSLocationWhenInUseUsageDescription": "用于定位",
+    "CFBundleURLTypes": [
+        {"CFBundleURLName": "com.example.demo", "CFBundleURLSchemes": ["demo", "demo-share"]},
+        {"CFBundleURLSchemes": ["demo"]},
+    ],
+}
+
+
+def write_ipa(path, fmt):
+    """Minimal IPA: Payload/Demo.app/Info.plist plus one framework and one app extension."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    extension_plist = {
+        "CFBundleIdentifier": "com.example.demo.widget",
+        "CFBundleShortVersionString": "2.3.4",
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        def add(name, data, compress=zipfile.ZIP_DEFLATED):
+            info = zipfile.ZipInfo(name)
+            info.date_time = (2026, 1, 1, 0, 0, 0)
+            info.compress_type = compress
+            archive.writestr(info, data)
+
+        add("Payload/", b"")
+        add("Payload/Demo.app/", b"")
+        add("Payload/Demo.app/Info.plist", plistlib.dumps(DEMO_INFO_PLIST, fmt=fmt))
+        add("Payload/Demo.app/Demo", b"\xcf\xfa\xed\xfe" + b"\x00" * 16, zipfile.ZIP_STORED)
+        add("Payload/Demo.app/Frameworks/DemoKit.framework/DemoKit", b"framework")
+        add("Payload/Demo.app/PlugIns/DemoWidget.appex/Info.plist", plistlib.dumps(extension_plist, fmt=fmt))
+        add("Payload/Demo.app/PlugIns/DemoWidget.appex/DemoWidget", b"appex")
+    path.write_bytes(buffer.getvalue())
+
+
 def main():
     FIXTURES.mkdir(parents=True, exist_ok=True)
     write_deflate_vectors(FIXTURES / "deflate")
     write_apk(FIXTURES / "sample.apk")
     write_apk(SAMPLES / "sample.apk")
     write_encrypted(FIXTURES / "encrypted.zip")
+    write_ipa(FIXTURES / "demo-xml.ipa", plistlib.FMT_XML)
+    write_ipa(FIXTURES / "demo-binary.ipa", plistlib.FMT_BINARY)
     print("fixtures ready", FIXTURES)
 
 

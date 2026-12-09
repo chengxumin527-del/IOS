@@ -7,6 +7,10 @@ struct StoredAPK: Codable, Identifiable, Hashable {
     var packageName: String?
     var versionName: String?
     var importedAt: Date
+    /// APK or IPA. Missing in libraries saved before IPA support; those are APKs.
+    var kind: PackageKind?
+
+    var resolvedKind: PackageKind { kind ?? .apk }
 }
 
 private struct PendingImport: Codable {
@@ -50,7 +54,7 @@ final class LibraryStore: ObservableObject {
         let url = fileURL(id)
         Task.detached {
             do {
-                let inspection = try APKInspector.inspect(url: url)
+                let inspection = try PackageInspector.inspect(url: url)
                 await self.storeParsed(id, inspection)
             } catch {
                 await self.fail(error.localizedDescription)
@@ -69,16 +73,17 @@ final class LibraryStore: ObservableObject {
             }
             do {
                 let data = try Data(contentsOf: url)
-                let inspection = try APKInspector.inspect(data: data, displayName: sourceName)
+                let inspection = try PackageInspector.inspect(data: data, displayName: sourceName)
                 let id = UUID()
                 let destination = await self.fileURL(id)
                 try data.write(to: destination, options: .atomic)
                 let item = StoredAPK(
                     id: id,
                     fileName: sourceName,
-                    packageName: inspection.manifest?.package,
-                    versionName: inspection.manifest?.versionName,
-                    importedAt: Date()
+                    packageName: LibrarySummary.identifier(of: inspection),
+                    versionName: LibrarySummary.version(of: inspection),
+                    importedAt: Date(),
+                    kind: inspection.kind
                 )
                 await self.completeImport(item, inspection)
             } catch {
@@ -136,8 +141,9 @@ final class LibraryStore: ObservableObject {
     private func storeParsed(_ id: UUID, _ inspection: Inspection) {
         cache[id] = inspection
         if let index = items.firstIndex(where: { $0.id == id }) {
-            items[index].packageName = inspection.manifest?.package
-            items[index].versionName = inspection.manifest?.versionName
+            items[index].packageName = LibrarySummary.identifier(of: inspection)
+            items[index].versionName = LibrarySummary.version(of: inspection)
+            items[index].kind = inspection.kind
             persist()
         }
         isParsing = false
@@ -162,4 +168,25 @@ final class LibraryStore: ObservableObject {
             try? data.write(to: indexURL, options: .atomic)
         }
     }
+}
+
+enum LibrarySummary {
+    static func identifier(of inspection: Inspection) -> String? {
+        switch inspection.kind {
+        case .ipa:
+            return inspection.ipa?.bundleIdentifier ?? inspection.ipa?.preferredName
+        case .apk:
+            return inspection.manifest?.package
+        }
+    }
+
+    static func version(of inspection: Inspection) -> String? {
+        switch inspection.kind {
+        case .ipa:
+            return inspection.ipa?.shortVersion
+        case .apk:
+            return inspection.manifest?.versionName
+        }
+    }
+
 }

@@ -12,6 +12,9 @@ struct RootView: View {
         if let apk = UTType(filenameExtension: "apk") {
             types.append(apk)
         }
+        if let ipa = UTType(filenameExtension: "ipa") {
+            types.append(ipa)
+        }
         types.append(contentsOf: [.zip, .archive, .data])
         return types
     }
@@ -69,11 +72,11 @@ struct HomeView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             Chip(title: "本机解析 · 不上传", systemImage: "lock.iphone", filled: true)
-            Text("查看 APK 的清单、权限、组件、原生库和资源。")
+            Text("查看 APK 的清单、权限、组件、原生库和资源，或 IPA 的 Info.plist、隐私说明、URL Schemes、Framework 和扩展。")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(AnalyzerTheme.text)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("文件只在这台 iPhone 上读取。这个工具不会安装 APK，也不会修改它的签名。")
+            Text("文件只在这台 iPhone 上读取。这个工具不会安装 APK 或 IPA，也不会修改它们的签名。")
                 .font(.body)
                 .foregroundStyle(AnalyzerTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -86,7 +89,7 @@ struct HomeView: View {
         Button {
             showImporter = true
         } label: {
-            Label("选择 APK", systemImage: "folder.badge.plus")
+            Label("选择 APK 或 IPA", systemImage: "folder.badge.plus")
                 .font(.headline)
                 .foregroundStyle(AnalyzerTheme.accentInk)
                 .frame(maxWidth: .infinity)
@@ -94,7 +97,7 @@ struct HomeView: View {
                 .background(AnalyzerTheme.accent)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .accessibilityHint("从文件 App 选择一个 APK")
+        .accessibilityHint("从文件 App 选择一个 APK 或 IPA")
     }
 
     private var emptyState: some View {
@@ -104,7 +107,7 @@ struct HomeView: View {
                     .font(.title2)
                     .foregroundStyle(AnalyzerTheme.accent)
                     .accessibilityHidden(true)
-                Text("还没有 APK")
+                Text("还没有 APK 或 IPA")
                     .font(.headline)
                     .foregroundStyle(AnalyzerTheme.text)
                 Text("用上面的按钮选择文件，或在系统分享菜单里用 APK Analyzer 打开。")
@@ -145,8 +148,8 @@ struct HomeView: View {
 
     private func recentRow(_ item: StoredAPK) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: "doc.zipper")
-                .font(.title3)
+            Text(item.resolvedKind.label)
+                .font(.caption.weight(.bold))
                 .foregroundStyle(AnalyzerTheme.accent)
                 .frame(width: 44, height: 44)
                 .background(AnalyzerTheme.surface2)
@@ -186,7 +189,7 @@ struct HomeView: View {
     }
 
     private var footnote: some View {
-        Text("也可以把 APK 交给系统分享菜单。文档类型已注册；分享扩展需要 App Group 才能把文件交给主应用。")
+        Text("也可以把 APK 或 IPA 交给系统分享菜单。文档类型已注册；分享扩展需要 App Group 才能把文件交给主应用。")
             .font(.footnote)
             .foregroundStyle(AnalyzerTheme.muted)
             .fixedSize(horizontal: false, vertical: true)

@@ -90,6 +90,10 @@ public final class Inspection: @unchecked Sendable {
     public let layoutPaths: [String]
     public let warnings: [String]
     public let iconPath: String?
+    /// APK or IPA, decided from the archive contents.
+    public let kind: PackageKind
+    /// Present when `kind == .ipa`.
+    public let ipa: IPAInfo?
 
     private let archive: ZipArchive
     private let resources: ResourceTable?
@@ -131,7 +135,7 @@ public final class Inspection: @unchecked Sendable {
         return layoutNode(from: root, index: "0")
     }
 
-    fileprivate init(
+    init(
         displayName: String,
         archive: ZipArchive,
         entries: [ZipEntry],
@@ -145,7 +149,9 @@ public final class Inspection: @unchecked Sendable {
         layoutPaths: [String],
         warnings: [String],
         iconPath: String?,
-        resources: ResourceTable?
+        resources: ResourceTable?,
+        kind: PackageKind = .apk,
+        ipa: IPAInfo? = nil
     ) {
         self.displayName = displayName
         self.archive = archive
@@ -161,6 +167,8 @@ public final class Inspection: @unchecked Sendable {
         self.warnings = warnings
         self.iconPath = iconPath
         self.resources = resources
+        self.kind = kind
+        self.ipa = ipa
     }
 }
 
@@ -175,7 +183,7 @@ public enum APKInspector {
         return try inspect(archive: archive, displayName: displayName)
     }
 
-    private static func inspect(archive: ZipArchive, displayName: String) throws -> Inspection {
+    static func inspect(archive: ZipArchive, displayName: String) throws -> Inspection {
         var warnings: [String] = []
         for entry in archive.entries where entry.isEncrypted {
             warnings.append("已跳过加密条目 \(entry.path)。本工具不会解密。")
@@ -463,7 +471,7 @@ private func elfArchitecture(_ archive: ZipArchive, _ entry: ZipEntry) -> String
     }
 }
 
-private func makeTree(_ entries: [ZipEntry]) -> [FileNode] {
+func makeTree(_ entries: [ZipEntry]) -> [FileNode] {
     final class Dir {
         var name: String
         var path: String

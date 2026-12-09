@@ -10,11 +10,12 @@ public enum APKError: Error, CustomStringConvertible, Sendable {
     case inflateFailed(String)
     case badXML(String)
     case badResourceTable(String)
+    case badPlist(String)
 
     public var description: String {
         switch self {
         case .notAZip:
-            return "这不是 ZIP / APK 文件"
+            return "这不是 ZIP / APK / IPA 文件"
         case .truncated:
             return "文件在解析过程中被截断"
         case .badZip(let message):
@@ -31,6 +32,8 @@ public enum APKError: Error, CustomStringConvertible, Sendable {
             return "二进制 XML 无法解析：\(message)"
         case .badResourceTable(let message):
             return "resources.arsc 无法解析：\(message)"
+        case .badPlist(let message):
+            return "plist 无法解析：\(message)"
         }
     }
 }
