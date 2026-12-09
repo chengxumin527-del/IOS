@@ -1,0 +1,47 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build iOS app without code signing
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project APKAnalyzer.xcodeproj \
+            -scheme APKAnalyzer \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$PWD/build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/DerivedData/Build/Products -name 'APKAnalyzer.app' -type d | head -n 1)
+          test -n "$APP"
+          test -d "$APP"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry APKAnalyzer-unsigned.ipa Payload)
+          ls -lh build/ipa/APKAnalyzer-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: APKAnalyzer-unsigned-ipa
+          path: build/ipa/APKAnalyzer-unsigned.ipa
+          if-no-files-found: error
